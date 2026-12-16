@@ -8,8 +8,9 @@ import { getInitialSession, roleFromSession, signOut, arrivedToSetPassword } fro
 // "?view=stevedore" is the stevedore's link: a read-only week overview with
 // no sign-in, so he can open it straight from a home-screen bookmark. It
 // renders before the auth gate on purpose — the view exposes no rates or
-// billing. NOTE: it reads with the anon key, so the tables it uses must stay
-// readable by anon until it gets its own access path.
+// billing. It has no table access: it reads and reports finish times through
+// the stevedore_jobs / stevedore_report_finish functions, the only things
+// the anon key may call (migration 20261216120000_lock_down_anon_access).
 const urlView = (() => {
   try { return new URLSearchParams(window.location.search).get("view"); } catch { return null; }
 })();

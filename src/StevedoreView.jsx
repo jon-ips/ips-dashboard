@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { supabase, SUPABASE_CONFIGURED } from "./supabase.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_CONFIGURED } from "./supabase.js";
 import {
   JOB_TYPES, JOB_EQUIPMENT_BY_TYPE, PORTS,
   IPS_ACCENT, SURFACE, BORDER, TEXT, TEXT_DIM,
@@ -10,8 +10,9 @@ import ipsLogo from "./assets/ips-logo-white.png";
 // ─── STEVEDORE OVERVIEW ──────────────────────────────────────────────────────
 // Read-only phone view for the stevedore: a week of big day squares (jobs +
 // bindingar counts), tap a day to see every job with times, ship, berth and
-// resources. Reached via "?view=stevedore" with no PIN — keep it read-only
-// and free of rates, agents or anything billing-related.
+// resources. Reached via "?view=stevedore" with no sign-in — keep it free of
+// rates, agents or anything billing-related. Its only write is the Finish
+// time (jobs.stevedore_end).
 
 const BG = "#081E2C";
 const BINDINGAR_COLOR = JOB_TYPES.bindingar.color;
@@ -93,6 +94,25 @@ const isBindingar = (j) => j.type === "bindingar";
 // paperwork and no_job is a calendar marker — neither is stevedore work.
 const isStevedoreJob = (j) => !isBindingar(j) && j.type !== "agency" && j.type !== "no_job";
 
+// The view has no sign-in, so it never touches tables directly: anon can't.
+// It goes through two SECURITY DEFINER functions (see migration
+// 20261216120000_lock_down_anon_access.sql) that expose only the columns it
+// renders and only let it set jobs.stevedore_end. Returns the parsed JSON
+// body, or null on any failure.
+async function rpc(fn, args = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(args),
+  });
+  if (!res.ok) return null;
+  return res.json().catch(() => null);
+}
+
 export default function StevedoreView() {
   const todayIso = toIso(new Date());
   const [jobs, setJobs] = useState([]);
@@ -103,13 +123,10 @@ export default function StevedoreView() {
   const loadJobs = async () => {
     if (!SUPABASE_CONFIGURED) { setLoadState("error"); return; }
     try {
-      const { data, error } = await supabase
-        .from("jobs").select("*")
-        .gte("date", todayIso)
-        .lte("date", addDays(todayIso, 13))
-        .order("date", { ascending: true });
-      if (error || !Array.isArray(data)) { setLoadState("error"); return; }
-      setJobs(data.filter((r) => !r.deleted_at).map((r) => {
+      const data = await rpc("stevedore_jobs");
+      if (!Array.isArray(data)) { setLoadState("error"); return; }
+      const lastIso = addDays(todayIso, 13);
+      setJobs(data.filter((r) => r.date >= todayIso && r.date <= lastIso).map((r) => {
         const safe = (v, fb) => {
           if (typeof v !== "string") return v ?? fb;
           try { return JSON.parse(v); } catch { return fb; }
@@ -150,9 +167,8 @@ export default function StevedoreView() {
   // office completion flows can suggest it. Returns true when the DB took it.
   const reportFinish = async (jobId, time) => {
     try {
-      const { data, error } = await supabase
-        .from("jobs").update({ stevedore_end: time }).eq("id", jobId);
-      if (error || !data?.length) return false;
+      const ok = await rpc("stevedore_report_finish", { p_job_id: jobId, p_time: time });
+      if (ok !== true) return false;
       setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, stevedore_end: time } : j)));
       return true;
     } catch {
