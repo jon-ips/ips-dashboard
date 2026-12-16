@@ -6,18 +6,19 @@ import {
 } from "./constants.js";
 import { SHIPS_2027 } from "./ships2027.js";
 import {
-  IconChart, IconClipboard, IconLogout, IconMenu, IconX, IconFinance,
+  IconChart, IconClipboard, IconLogout, IconMenu, IconX, IconFinance, IconTarget,
 } from "./shared.jsx";
 import ipsLogoWhite from "./assets/ips-logo-white.png";
 import MarketIntel from "./MarketIntel.jsx";
 import Workspace from "./Workspace.jsx";
 import CFOWorkspace from "./CFOWorkspace.jsx";
+import Outreach from "./Outreach.jsx";
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // IPS DASHBOARD — THIN SHELL
 // ═══════════════════════════════════════════════════════════════════════════════
 
-export default function IPSDashboard({ accessLevel = "team", onLogout }) {
+export default function IPSDashboard({ accessLevel = "team", onLogout, onChangePassword }) {
   // ─── SUPABASE DATA LOADING ────────────────────────────────────────────────
   const [dbPortCalls, setDbPortCalls] = useState(null); // null = not loaded yet
   const [dbLoading, setDbLoading]     = useState(true);
@@ -157,6 +158,7 @@ export default function IPSDashboard({ accessLevel = "team", onLogout }) {
           <div style={{ fontSize: 9, textTransform: "uppercase", letterSpacing: 2, color: TEXT_DIM, fontFamily: "JetBrains Mono", padding: "4px 16px 6px", fontWeight: 500 }}>Modules</div>
           <ModuleTab label="Market Intel" mod="market" icon={<IconChart />} />
           <ModuleTab label="Workspace" mod="workspace" icon={<IconClipboard />} />
+          <ModuleTab label="Outreach" mod="outreach" icon={<IconTarget />} />
           {accessLevel === "ceo" && <ModuleTab label="CFO Workspace" mod="cfo" icon={<IconFinance />} />}
         </div>
 
@@ -166,7 +168,7 @@ export default function IPSDashboard({ accessLevel = "team", onLogout }) {
         {/* Sub navigation */}
         <div style={{ flex: 1, overflowY: "auto", paddingBottom: 8 }}>
           <div style={{ fontSize: 9, textTransform: "uppercase", letterSpacing: 2, color: TEXT_DIM, fontFamily: "JetBrains Mono", padding: "8px 16px 6px", fontWeight: 500 }}>
-            {activeModule === "market" ? "Views" : activeModule === "cfo" ? "Financial" : "Workspace"}
+            {activeModule === "market" ? "Views" : activeModule === "cfo" ? "Financial" : activeModule === "outreach" ? "Outreach" : "Workspace"}
           </div>
           {activeModule === "market" ? (<>
             <SidebarNav label="Overview" active={activeView === "overview"} onClick={() => setActiveView("overview")} />
@@ -183,6 +185,8 @@ export default function IPSDashboard({ accessLevel = "team", onLogout }) {
             <SidebarNav label="Expenses" active={cfoView === "expenses"} onClick={() => setCfoView("expenses")} />
             <SidebarNav label="Staff" active={cfoView === "staff"} onClick={() => setCfoView("staff")} />
             <SidebarNav label="Settings" active={cfoView === "payday"} onClick={() => setCfoView("payday")} badge={cfoStats.paydayConnected === true ? (<span style={{ width: 6, height: 6, borderRadius: "50%", background: IPS_SUCCESS, display: "inline-block" }} />) : cfoStats.paydayConnected === false ? (<span style={{ width: 6, height: 6, borderRadius: "50%", background: IPS_DANGER, display: "inline-block" }} />) : null} />
+          </>) : activeModule === "outreach" ? (<>
+            <SidebarNav label="Útgerðir" active onClick={() => {}} />
           </>) : (<>
             <SidebarNav label="⚡ Quick Log" active={wsView === "quicklog"} onClick={() => setWsView("quicklog")} />
             <SidebarNav label="Calendar" active={wsView === "calendar"} onClick={() => setWsView("calendar")} />
@@ -198,6 +202,9 @@ export default function IPSDashboard({ accessLevel = "team", onLogout }) {
             <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 4, background: accessLevel === "ceo" ? "rgba(239,68,68,0.15)" : "rgba(87,181,200,0.1)", color: accessLevel === "ceo" ? IPS_DANGER : IPS_ACCENT, fontFamily: "JetBrains Mono", fontWeight: 600, textTransform: "uppercase" }}>
               {accessLevel === "ceo" ? "CEO Access" : "Team Access"}
             </div>
+            {onChangePassword && (
+              <button onClick={onChangePassword} style={{ background: "none", border: "none", color: TEXT_DIM, fontSize: 10, cursor: "pointer", fontFamily: "JetBrains Mono", padding: 0 }}>Change password</button>
+            )}
           </div>
           {onLogout && (
             <button onClick={onLogout} className="sidebar-nav" style={{ background: "rgba(255,255,255,0.03)", borderTop: "none", borderRight: "none", borderBottom: "none", borderLeft: "3px solid transparent", borderRadius: "0 6px 6px 0", padding: "8px 14px", cursor: "pointer", color: TEXT_DIM, fontSize: 12, fontFamily: "'Satoshi', 'Inter', sans-serif", width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 8 }}>
@@ -213,8 +220,8 @@ export default function IPSDashboard({ accessLevel = "team", onLogout }) {
         <div className="page-header" style={{ padding: "20px 28px 16px", marginBottom: 4, display: "flex", alignItems: "flex-start", gap: 12, borderBottom: `1px solid ${BORDER}` }}>
           <button onClick={() => setSidebarOpen(true)} className="mobile-hamburger" style={{ display: "none", background: "none", border: "none", color: TEXT, cursor: "pointer", padding: 4, marginTop: 2 }}><IconMenu /></button>
           <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 4 }}>{activeModule === "market" ? "MARKET INTELLIGENCE" : activeModule === "cfo" ? "CFO Workspace" : "Workspace"}</h1>
-          <div style={{ fontSize: 12, color: TEXT_DIM, fontFamily: "JetBrains Mono" }}>{activeModule === "market" ? `Reykjavík · ${marketYear} Season · ${marketCalls.length} port calls` : activeModule === "cfo" ? "Financial Management & Analysis" : "Task & Project Management"}</div>
+          <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 4 }}>{activeModule === "market" ? "MARKET INTELLIGENCE" : activeModule === "cfo" ? "CFO Workspace" : activeModule === "outreach" ? "Outreach" : "Workspace"}</h1>
+          <div style={{ fontSize: 12, color: TEXT_DIM, fontFamily: "JetBrains Mono" }}>{activeModule === "market" ? `Reykjavík · ${marketYear} Season · ${marketCalls.length} port calls` : activeModule === "cfo" ? "Financial Management & Analysis" : activeModule === "outreach" ? "Botnþrif · Sala til útgerða" : "Task & Project Management"}</div>
           </div>
           {activeModule === "market" && (
             <div style={{ marginLeft: 8, display: "flex", gap: 4, alignSelf: "center" }}>
@@ -242,14 +249,16 @@ export default function IPSDashboard({ accessLevel = "team", onLogout }) {
           <Workspace wsView={wsView} activeModule={activeModule} onDraftCountChange={setDraftCount} />
         )}
 
+        {activeModule === "outreach" && <Outreach />}
+
         {activeModule === "cfo" && (
           <CFOWorkspace cfoView={cfoView} activeModule={activeModule} portCalls={portCalls} onStatsChange={setCfoStats} />
         )}
 
         {/* FOOTER */}
         <div style={{ marginTop: 24, padding: "16px 0", borderTop: `1px solid ${BORDER}`, display: "flex", justifyContent: "space-between", fontSize: 11, color: TEXT_DIM }}>
-          <span>{activeModule === "market" ? "Source: DOKK portal · Corrected Feb 2026 · Tiered (T): <300p=1× · 300–600p=3× · 600–1200p=6× · 1200+p=11× · 🌙 = overnight" : activeModule === "cfo" ? "CEO-only · Financial data is confidential" : "IPS Workspace · Shared task management for Jón & Tristan"}</span>
-          <span style={{ fontFamily: "JetBrains Mono" }}>{activeModule === "market" ? "IPS Market Intelligence v3.0" : activeModule === "cfo" ? "IPS CFO Workspace v1.0" : "IPS Workspace v1.0"}</span>
+          <span>{activeModule === "market" ? "Source: DOKK portal · Corrected Feb 2026 · Tiered (T): <300p=1× · 300–600p=3× · 600–1200p=6× · 1200+p=11× · 🌙 = overnight" : activeModule === "cfo" ? "CEO-only · Financial data is confidential" : activeModule === "outreach" ? "IPS Outreach · Sameiginlegt fyrir Jón & Tristan" : "IPS Workspace · Shared task management for Jón & Tristan"}</span>
+          <span style={{ fontFamily: "JetBrains Mono" }}>{activeModule === "market" ? "IPS Market Intelligence v3.0" : activeModule === "cfo" ? "IPS CFO Workspace v1.0" : activeModule === "outreach" ? "IPS Outreach v1.0" : "IPS Workspace v1.0"}</span>
         </div>
         </div>
       </main>

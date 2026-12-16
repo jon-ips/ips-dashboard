@@ -12,6 +12,13 @@ export const supabaseHeaders = {
   "Content-Type": "application/json",
 };
 
+// Called by auth.js whenever the session changes. With RLS enabled the anon
+// key alone can't read or write anything — requests only succeed when the
+// Authorization header carries a signed-in user's access token.
+export function setAccessToken(token) {
+  supabaseHeaders.Authorization = `Bearer ${token || SUPABASE_ANON_KEY}`;
+}
+
 // ─── Query-builder factory ───────────────────────────────────────────────────
 
 function createQueryBuilder(table) {

@@ -19,8 +19,10 @@
 //     - This keeps the OAuth secret off the public JS bundle.
 
 const IS_DEV = !!import.meta.env.DEV;
-const PAYDAY_CLIENT_ID = import.meta.env.VITE_PAYDAY_CLIENT_ID || "";
-const PAYDAY_CLIENT_SECRET = import.meta.env.VITE_PAYDAY_CLIENT_SECRET || "";
+// Guarded by the DEV constant so the production build constant-folds these
+// away — otherwise Vite inlines the secret's value into the dist bundle.
+const PAYDAY_CLIENT_ID = import.meta.env.DEV ? (import.meta.env.VITE_PAYDAY_CLIENT_ID || "") : "";
+const PAYDAY_CLIENT_SECRET = import.meta.env.DEV ? (import.meta.env.VITE_PAYDAY_CLIENT_SECRET || "") : "";
 const BASE = "/payday-api";
 const API_VERSION = "alpha";
 
