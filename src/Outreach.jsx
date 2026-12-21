@@ -242,7 +242,15 @@ export default function Outreach() {
     else { setRows(data || []); setError(null); }
     setLoading(false);
   };
-  useEffect(() => { load(); }, []);
+  // Reload when the tab comes back into view, so rows changed by the other
+  // person or through the JSON API (supabase/functions/outreach) show up
+  // without pressing sync.
+  useEffect(() => {
+    load();
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
 
   // Optimistic update; on failure show the error and reload the server's copy.
   const saveRow = async (id, patch) => {
