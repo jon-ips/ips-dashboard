@@ -19,6 +19,31 @@ export function setAccessToken(token) {
   supabaseHeaders.Authorization = `Bearer ${token || SUPABASE_ANON_KEY}`;
 }
 
+// auth.js registers a function here that resolves to a currently valid access
+// token (or null when signed out). supabase.js can't import auth.js itself:
+// the stevedore page uses this module without any sign-in.
+let tokenProvider = null;
+export function setTokenProvider(fn) {
+  tokenProvider = fn;
+}
+
+// fetch() for the REST API with a fresh Authorization header. Access tokens
+// last an hour and the background refresh stops while a tab is hidden or the
+// computer sleeps, so the token is checked before every request. A 401 (e.g.
+// the computer's clock is off) forces one refresh and one retry; that is safe
+// for writes too, because a 401 is rejected before anything runs.
+export async function authFetch(url, options = {}) {
+  const send = () => fetch(url, { ...options, headers: { ...supabaseHeaders, ...options.headers } });
+  const token = tokenProvider ? await tokenProvider() : null;
+  if (token) setAccessToken(token);
+  const res = await send();
+  if (res.status !== 401 || !token) return res;
+  const renewed = await tokenProvider({ force: true });
+  if (!renewed) return res;
+  setAccessToken(renewed);
+  return send();
+}
+
 // ─── Query-builder factory ───────────────────────────────────────────────────
 
 function createQueryBuilder(table) {
@@ -51,7 +76,7 @@ function createQueryBuilder(table) {
   // Execute the built-up query
   async function execute() {
     const url = buildUrl();
-    const headers = { ...supabaseHeaders };
+    const headers = {};
 
     // For insert/update/delete, ask Supabase to return the affected rows so
     // callers can detect silent zero-row matches (RLS, missing id) — a PATCH
@@ -71,7 +96,7 @@ function createQueryBuilder(table) {
     }
 
     try {
-      const res = await fetch(url, options);
+      const res = await authFetch(url, options);
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         return { data: null, error: errBody };

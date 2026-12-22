@@ -10,7 +10,7 @@
 // which is set server-side and cannot be modified by the client.
 
 import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_URL, SUPABASE_ANON_KEY, setAccessToken } from "./supabase.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, setAccessToken, setTokenProvider } from "./supabase.js";
 
 // A password-reset or invite email lands here with "#...&type=recovery" (or
 // type=invite) in the URL. Read it BEFORE createClient consumes the hash, so
@@ -30,6 +30,15 @@ export const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 // fires on sign-in, sign-out, and silent token refreshes.
 authClient.auth.onAuthStateChange((_event, session) => {
   setAccessToken(session?.access_token || null);
+});
+
+// getSession() renews an expired token before returning it; concurrent calls
+// share one refresh.
+setTokenProvider(async ({ force = false } = {}) => {
+  const { data } = force
+    ? await authClient.auth.refreshSession()
+    : await authClient.auth.getSession();
+  return data?.session?.access_token || null;
 });
 
 export function roleFromSession(session) {

@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef, Fragment } from "react";
-import { supabase, SUPABASE_URL, SUPABASE_CONFIGURED, supabaseHeaders } from "./supabase.js";
+import { supabase, SUPABASE_URL, SUPABASE_CONFIGURED, authFetch } from "./supabase.js";
 import {
   SHIPS, IPS_ACCENT, IPS_WARN, IPS_DANGER, IPS_SUCCESS, IPS_BLUE,
   SURFACE, BORDER, TEXT, TEXT_DIM,
@@ -1132,8 +1132,8 @@ export default function Workspace({ wsView, activeModule, onDraftCountChange }) 
   // (in localStorage at minimum — merge-on-load carries it to the DB).
   const consumeDraft = useCallback((draftId) => {
     if (!SUPABASE_CONFIGURED) return;
-    fetch(`${SUPABASE_URL}/rest/v1/task_drafts?id=eq.${draftId}`, {
-      method: "DELETE", headers: supabaseHeaders,
+    authFetch(`${SUPABASE_URL}/rest/v1/task_drafts?id=eq.${draftId}`, {
+      method: "DELETE",
     }).then((res) => { if (res.ok) setWsDrafts(d => d.filter(x => x.id !== draftId)); })
       .catch(e => console.warn("Failed to delete draft:", e));
   }, []);
@@ -1220,9 +1220,8 @@ export default function Workspace({ wsView, activeModule, onDraftCountChange }) 
     if (!SUPABASE_CONFIGURED) return;
     setWsDraftsLoading(true);
     try {
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/task_drafts?status=eq.pending&order=created_at.desc`,
-        { headers: supabaseHeaders }
+      const res = await authFetch(
+        `${SUPABASE_URL}/rest/v1/task_drafts?status=eq.pending&order=created_at.desc`
       );
       if (res.ok) setWsDrafts(await res.json());
     } catch (e) { console.warn("Failed to fetch drafts:", e); }
@@ -1256,9 +1255,8 @@ export default function Workspace({ wsView, activeModule, onDraftCountChange }) 
   const dismissDraft = useCallback(async (draftId) => {
     if (!SUPABASE_CONFIGURED) return;
     try {
-      await fetch(`${SUPABASE_URL}/rest/v1/task_drafts?id=eq.${draftId}`, {
+      await authFetch(`${SUPABASE_URL}/rest/v1/task_drafts?id=eq.${draftId}`, {
         method: "PATCH",
-        headers: supabaseHeaders,
         body: JSON.stringify({ status: "dismissed" }),
       });
       setWsDrafts(d => d.filter(x => x.id !== draftId));
